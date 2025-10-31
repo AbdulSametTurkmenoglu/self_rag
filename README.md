@@ -36,7 +36,7 @@ ollama pull nomic-embed-text
 ```bash
 # Clone the repository
 git clone https://github.com/AbdulSametTurkmenoglu/self_rag.git
-cd kendi_kendini_duzelten_rag
+cd self_rag
 
 # Add your data
 # Copy all .txt files from 42bin_haber/news to data/veri/42bin_haber/news/
