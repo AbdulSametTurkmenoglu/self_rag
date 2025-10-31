@@ -1,91 +1,111 @@
-# Kendi Kendini Düzelten RAG (Self-Correcting RAG) Projesi
+# Self-Correcting RAG (Reflection RAG) Project
 
-Bu proje, standart bir RAG (Retrieval-Augmented Generation) pipeline'ını, "kendi kendini düzeltme" veya "yansıtma" (reflection) adımlarıyla geliştiren bir mimari sunar.
+An advanced RAG (Retrieval-Augmented Generation) pipeline that implements "self-correction" or "reflection" steps. The system not only answers questions but also critically evaluates its initial response, identifies gaps and errors (Reflection), and uses this critique to generate a more accurate and complete final answer (Revision).
 
-Sistem, bir soruya sadece cevap vermekle kalmaz, aynı zamanda ürettiği ilk cevabı eleştirel bir gözle değerlendirir, eksiklerini ve hatalarını tespit eder (Reflection) ve bu eleştiriyi kullanarak daha doğru ve eksiksiz bir nihai cevap (Revision) üretir.
+##  Architecture: Generate → Reflect → Revise
 
-##  Mimari: Generate -> Reflect -> Revise
+This project uses a 4-step process to reduce hallucinations and incomplete information in RAG systems:
 
-Bu proje, RAG sistemlerinin "halüsinasyon" görme veya eksik bilgi verme eğilimlerini azaltmak için 3 adımlı bir süreç kullanır:
+1. **Retrieve**: Finds relevant documents using LlamaIndex/FAISS
+2. **Generate**: Creates an "Initial Answer" using the retrieved context
+3. **Reflect**: A separate LLM call critically analyzes the "Initial Answer" for missing information, inconsistencies, and incorrect inferences
+4. **Revise**: A final LLM call uses the original context, "Initial Answer", and "Critique" to produce a higher-quality final response
 
+##  Technology Stack
 
+- **LLM (Generation & Reflection)**: Anthropic Claude 3.5 Sonnet (configurable in `src/config.py`)
+- **Embedding Model**: Ollama (nomic-embed-text)
+- **Vector Database**: FAISS
+- **Orchestration**: LlamaIndex
+- **Dataset**: 42K Turkish News Articles
 
-1.  **Retrieve (Getir):** Soruya ilişkin belgeler LlamaIndex/FAISS kullanılarak bulunur.
-2.  **Generate (Üret):** Bulunan belgeler (bağlam) kullanılarak bir "İlk Yanıt" üretilir.
-3.  **Reflect (Değerlendir/Eleştir):** Ayrı bir LLM çağrısı, bu "İlk Yanıt"ı; eksik bilgi, tutarsızlık ve yanlış çıkarımlar açısından analiz eder.
-4.  **Revise (Düzelt/Geliştir):** Son bir LLM çağrısı, hem orijinal bağlamı, hem "İlk Yanıt"ı hem de "Eleştiri" metnini alarak nihai, daha kaliteli bir cevap üretir.
+##  Prerequisites
 
-##  Kullanılan Teknolojiler
+- **Ollama**: Required for `nomic-embed-text` embedding model
+- **Anthropic API Key**: Required for Claude 3.5 Sonnet
+- Python 3.8+
 
-* **LLM (Generation & Reflection):** `Anthropic Claude 3.5 Sonnet` (veya `src/config.py`'den değiştirilebilir)
-* **Embedding Modeli:** `Ollama (nomic-embed-text)`
-* **Vektör Veritabanı:** `FAISS`
-* **Orkestrasyon:** `LlamaIndex`
-* **Veri:** 42bin Haber (Türkçe haber metinleri)
+##  Installation
 
+**Install Ollama embedding model:**
+```bash
+ollama pull nomic-embed-text
+```
 
-##  Kurulum
+**Clone and setup:**
+```bash
+# Clone the repository
+git clone https://github.com/AbdulSametTurkmenoglu/self_rag.git
+cd kendi_kendini_duzelten_rag
 
-### 1. Ön Gereksinimler
-* **Ollama:** `nomic-embed-text` modelinin çalışması için gereklidir.
-    ```bash
-    ollama pull nomic-embed-text
-    ```
-* **Anthropic API Key:** Claude 3.5 Sonnet'i kullanmak için bir API anahtarı gereklidir.
+# Add your data
+# Copy all .txt files from 42bin_haber/news to data/veri/42bin_haber/news/
 
-### 2. Yerel Kurulum
+# Create virtual environment
+python -m venv .venv
+source .venv/bin/activate  # Windows: .\.venv\Scripts\activate
 
-1.  **Depoyu Klonlama:**
-    ```bash
-    git clone [https://github.com/AbdulSametTurkmenoglu/self_rag.git](https://github.com/AbdulSametTurkmenoglu/self_rag.git)
-    cd kendi_kendini_duzelten_rag
-    ```
+# Install dependencies
+pip install -r requirements.txt
 
-2.  **Veri Ekleme:**
-    `42bin_haber/news` klasöründeki tüm `.txt` dosyalarınızı `data/veri/42bin_haber/news/` klasörüne kopyalayın.
+# Setup environment variables
+cp .env.example .env
+# Edit .env and add your ANTHROPIC_API_KEY
+# Verify OLLAMA_BASE_URL is correct
+```
 
-3.  **Sanal Ortam ve Kütüphaneler:**
-    ```bash
-    python -m venv .venv
-    source .venv/bin/activate
-    pip install -r requirements.txt
-    ```
+##  Usage
 
-4.  **.env Dosyası:**
-    `.env.example` dosyasını `.env` olarak kopyalayın ve `ANTHROPIC_API_KEY`'inizi girin. `OLLAMA_BASE_URL`'in de doğru olduğundan emin olun.
-
-##  Kullanım
-
-Proje bir API sunucusu *değildir*. Çekirdek RAG mantığını test etmek için `run_test.py` script'ini çalıştırabilirsiniz.
-
+This project is not an API server. Test the core RAG logic using the test script:
 ```bash
 python run_test.py
 ```
 
-Script, `storage/` klasöründe bir index oluşturacak (veya varsa yükleyecek) ve ardından `test_queries` listesindeki soruları sırayla işleyecektir.
+The script will:
+- Create or load an index in the `storage/` directory
+- Process queries from the `test_queries` list sequentially
 
-### Örnek Çıktı
+### Sample Output
 
-Terminalde her soru için 3 aşamalı çıktıyı göreceksiniz:
-
+You'll see the 4-phase process for each question in the terminal:
 ```
 ================================================================================
- SORU: Türkiye ekonomisinde son gelişmeler neler?
+ QUESTION: What are the recent developments in Turkey's economy?
 ================================================================================
-[1/4] Belgeler getiriliyor...
-[2/4] İlk yanıt oluşturuluyor...
-[3/4] Yanıt eleştiriliyor (Reflection)...
-[4/4] Nihai yanıt (Revision) oluşturuluyor...
+[1/4] Retrieving documents...
+[2/4] Generating initial answer...
+[3/4] Reflecting on answer (Reflection)...
+[4/4] Generating final answer (Revision)...
 
---- İLK YANIT ---
-Türkiye ekonomisinde... (Hızlı ama belki eksik bir cevap)
+--- INITIAL ANSWER ---
+Turkey's economy has... (Quick but potentially incomplete answer)
 
---- ELEŞTİRİ VE DEĞERLENDİRME ---
-- Cevapta enflasyon oranından bahsedilmemiş.
-- Faiz kararlarına değinilmemiş.
-- Tarih bilgisi eksik.
+--- CRITIQUE AND EVALUATION ---
+- The answer did not mention inflation rates.
+- Interest rate decisions were not addressed.
+- Date information is missing.
 
---- NİHAİ DÜZELTME YANIT ---
-(Eleştirileri dikkate alarak oluşturulmuş, daha detaylı ve doğru cevap)
+--- FINAL REVISED ANSWER ---
+(More detailed and accurate answer taking critiques into account)
 ================================================================================
 ```
+
+##  How It Works
+
+1. **Document Retrieval**: Relevant documents are fetched from FAISS vector database
+2. **Initial Generation**: First answer is generated using retrieved context
+3. **Reflection Phase**: LLM critically evaluates the initial answer for:
+   - Missing information
+   - Factual inconsistencies
+   - Incorrect inferences
+   - Logical gaps
+4. **Revision Phase**: Final answer is generated incorporating the critique
+
+##  Benefits
+
+- **Reduced Hallucinations**: Self-evaluation catches unsupported claims
+- **More Complete Answers**: Identifies and fills information gaps
+- **Improved Accuracy**: Corrects errors through reflection
+- **Better Quality**: Iterative refinement produces superior responses
+- **Transparency**: Shows the improvement process from initial to final answer
+
